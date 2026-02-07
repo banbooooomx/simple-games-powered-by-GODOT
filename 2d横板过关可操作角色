@@ -1,0 +1,79 @@
+extends CharacterBody2D
+#左右移动，空格跳跃
+# ===== 可调参数 =====
+@export var speed = 200
+@export var jump_velocity = -400
+@export var gravity = 1200
+@export var screen_width = 1152   # 窗口宽度
+
+@export var max_health = 3
+var health = 3
+
+# 朝向：1 右，-1 左
+var last_direction = 1
+
+func _ready():
+	health = max_health
+	update_hearts()
+
+func _physics_process(delta):
+	# ===== 重力 =====
+	if not is_on_floor():
+		velocity.y += gravity * delta
+
+	# ===== 左右移动 =====
+	var direction = 0
+	if Input.is_action_pressed("ui_left"):
+		direction -= 1
+	if Input.is_action_pressed("ui_right"):
+		direction += 1
+
+	if direction != 0:
+		last_direction = direction
+
+	velocity.x = direction * speed
+
+	# ===== 翻转贴图 =====
+	if has_node("Sprite2D"):
+		$Sprite2D.flip_h = last_direction < 0
+
+	# ===== 跳跃 =====
+	if Input.is_action_just_pressed("ui_accept") and is_on_floor():
+		velocity.y = jump_velocity
+
+	# ===== 穿屏（必须在函数里）=====
+	if position.x < 0:
+		position.x = screen_width
+	elif position.x > screen_width:
+		position.x = 0
+
+	# ===== 测试扣血 ，正式可删除
+	if Input.is_action_just_pressed("ui_down"):
+		take_damage(1)
+
+	move_and_slide()
+
+# ===== 血量逻辑 =====
+func take_damage(amount = 1):
+	if health <= 0:
+		return
+
+	health -= amount
+	if health < 0:
+		health = 0
+
+	update_hearts()
+
+	if health == 0:
+		die()
+
+func update_hearts():
+	if not get_parent().has_node("CanvasLayer/HeartsContainer"):
+		return
+
+	var hearts = get_parent().get_node("CanvasLayer/HeartsContainer").get_children()
+	for i in range(hearts.size()):
+		hearts[i].visible = i < health
+
+func die():
+	print("Player died")
